@@ -2,402 +2,579 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>网页时钟 · 12/24 小时切换</title>
 <style>
   :root {
-    --bg: #ffffff;
-    --bg2: #ffffff;
-    --text: #1a1f3a;
-    --muted: #6b7299;
-    --card: rgba(0, 0, 0, 0.03);
-    --ring: rgba(0, 0, 0, 0.08);
-    --seg1: #e3f0ff;
-    --seg2: #cfe3ff;
-    --seg-ink: #1a3a6b;
+    color-scheme: light;
+    --background: #f5f7fc;
+    --glow: #e4edff;
+    --ink: #15213c;
+    --minor: #42506a;
+    --muted: #596985;
+    --accent: #356bf5;
+    --accent-ink: #2359d6;
+    --halo: #dbe6ff;
+    --line: #dce2ef;
+    --surface: #fff;
+    --track: #e9eef7;
+    --edge: #dce3ee;
+    --rim: linear-gradient(155deg, #fff 20%, #e4eaf5 90%);
+    --face: linear-gradient(155deg, #fff, #f8faff);
+    --tick: #95a2b9;
+    --hand: #192844;
+    --shade: 44 70 121;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-                 "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
-    background: radial-gradient(1200px 800px at 70% -10%, var(--bg2), var(--bg));
-    color: var(--text);
-    min-height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    gap: 28px;
-    transition: background .4s ease, color .4s ease;
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --background: #0d1320;
+    --glow: #172743;
+    --ink: #edf2ff;
+    --minor: #c4d0e9;
+    --muted: #a2b2d2;
+    --accent: #7ca6ff;
+    --accent-ink: #9abaff;
+    --halo: #263e6a;
+    --line: #303d56;
+    --surface: #202d44;
+    --track: #141e30;
+    --edge: #344560;
+    --rim: linear-gradient(145deg, #384962, #131d30 80%);
+    --face: linear-gradient(145deg, #202c42, #151e31);
+    --tick: #657799;
+    --hand: #e4ecff;
+    --shade: 0 4 13;
   }
-  .title { font-size: 14px; letter-spacing: 4px; color: var(--muted); text-transform: uppercase; }
 
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 32px 5vw;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(ellipse at 25% 48%, var(--glow), transparent 58%), var(--background);
+    color: var(--ink);
+    font: 1rem/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main {
+    display: grid;
+    justify-items: center;
+    gap: clamp(36px, 9vh, 104px);
+  }
+  h1, .local, .date, .zone, .controls, .seg, button {
+    display: flex;
+    align-items: center;
+  }
+  h1 {
+    gap: 12px;
+    margin: 0;
+    font: 700 15px/1 Arial, sans-serif;
+    letter-spacing: .22em;
+  }
+  .icon {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  h1 .icon { color: var(--accent); width: 28px; height: 28px; stroke-width: 2.2; }
   .clock-wrap {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 48px;
+    gap: min(7vw, 102px);
+    --size: min(35vw, 48vh, 460px);
   }
 
-  /* 模拟时钟 */
+  /* 表盘和指针共用同一个可缩放的正方形。 */
   .analog {
-    width: 300px;
-    height: 300px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 50% 38%, #ffffff, #f4f6fb);
-    border: 1px solid rgba(0, 0, 0, .08);
-    box-shadow:
-      0 12px 34px rgba(0, 0, 0, .14),
-      inset 0 2px 6px rgba(255, 255, 255, .9),
-      inset 0 -6px 16px rgba(0, 0, 0, .05);
     position: relative;
-    flex-shrink: 0;
+    width: var(--size);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--rim);
+    box-shadow:
+      0 0 0 1px var(--edge),
+      0 3px 6px rgb(var(--shade) / .08),
+      0 24px 52px -12px rgb(var(--shade) / .23);
   }
-  /* 内装饰细环 */
-  .analog::after {
+  .analog::before {
     content: "";
     position: absolute;
-    inset: 16px;
+    inset: 2.4%;
     border-radius: 50%;
-    border: 1px solid rgba(0, 0, 0, .05);
-    pointer-events: none;
+    background: var(--face);
+    box-shadow: 0 0 0 1px var(--edge), inset 0 2px 8px rgb(var(--shade) / .08);
   }
-  .analog .tick {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 1.5px;
-    height: 6px;
-    background: rgba(0, 0, 0, .22);
-    transform-origin: 50% 0;
-    border-radius: 2px;
-    z-index: 1;
-  }
-  .analog .tick.major { height: 13px; width: 3px; background: #2b2f44; }
-  .analog .num {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    font-size: 18px;
-    color: #2b2f44;
-    transform: translate(-50%, -50%);
-    font-weight: 600;
-    z-index: 2;
-  }
-  .analog .num.small { font-size: 13px; color: #6b7299; }
+  .dial { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #ticks { stroke: var(--tick); stroke-width: 1.5; stroke-linecap: round; }
+  #ticks .major { stroke: var(--ink); stroke-width: 3; }
+  #numLayer { fill: var(--minor); font: 600 19px "Segoe UI", sans-serif; }
+  #numLayer .cardinal { fill: var(--ink); font-weight: 700; }
+  #numLayer .top { fill: var(--accent); }
+  [data-format="12"] #numLayer { font-size: 25px; }
+
   .hand {
     position: absolute;
+    bottom: 50%;
     left: 50%;
+    transform-origin: bottom center;
+    border-radius: 99px;
+    background: var(--hand);
+    box-shadow: 1px 2px 4px rgb(var(--shade) / .18);
+  }
+  .hour { width: 2.6%; margin-left: -1.3%; height: 23%; }
+  .minute { width: 1.6%; margin-left: -.8%; height: 30%; }
+  .second { width: .6%; margin-left: -.3%; height: 43%; background: var(--accent); }
+  .second::before, .second::after, .center {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent);
+  }
+  .second::before { top: 99%; width: 100%; height: 21%; }
+  .second::after { top: 116%; width: 490%; aspect-ratio: 1; border-radius: 50%; }
+  .center {
     top: 50%;
-    transform-origin: 50% 100%;
+    width: 5.2%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, var(--surface) 18%, var(--accent) 22% 44%, var(--hand) 48%);
+    box-shadow: 0 2px 5px rgb(var(--shade) / .2);
+  }
+
+  /* 数字宽度固定，切换制式和整秒进位不会挤动表盘。 */
+  .digital {
+    display: grid;
+    justify-items: start;
+    font-size: min(10.7vw, 148px);
+    width: 4em;
+  }
+  .local, .date, .zone { padding-left: 4px; }
+  .local {
+    gap: 10px;
+    color: var(--accent-ink);
+    font-size: clamp(14px, 1.25vw, 18px);
+    font-weight: 600;
+    letter-spacing: .08em;
+  }
+  .local::before {
+    content: "";
+    width: .52em;
+    height: .52em;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 .25em var(--halo);
+    margin: 0 .3em;
+  }
+  #ampm {
+    font: 700 .86em/1.7 Arial, sans-serif;
+    padding-inline: .55em;
+    background: var(--halo);
     border-radius: 6px;
   }
-  .hand.hour {
-    width: 9px; height: 74px; margin-left: -4.5px; margin-top: -74px;
-    background: linear-gradient(90deg, #3a3f55, #1c2030);
-    box-shadow: 2px 3px 6px rgba(0, 0, 0, .25);
-    z-index: 3;
-  }
-  .hand.minute {
-    width: 5px; height: 104px; margin-left: -2.5px; margin-top: -104px;
-    background: linear-gradient(90deg, #6b7184, #3a3f55);
-    box-shadow: 2px 3px 6px rgba(0, 0, 0, .2);
-    z-index: 4;
-  }
-  .hand.second {
-    width: 2px; height: 140px; margin-left: -1px; margin-top: -122px;
-    background: #ff6b6b;
-    box-shadow: 1px 2px 4px rgba(0, 0, 0, .2);
-    transform-origin: 50% 87.5%;
-    z-index: 5;
-  }
-  /* 秒针尾端配重小圆（位于中心下方） */
-  .hand.second::after {
-    content: "";
-    position: absolute;
-    left: 50%; bottom: 0;
-    width: 10px; height: 10px;
-    border-radius: 50%;
-    background: #ff6b6b;
-    transform: translate(-50%, 55%);
-    box-shadow: 1px 2px 3px rgba(0, 0, 0, .2);
-  }
-  .analog .center {
-    position: absolute;
-    left: 50%; top: 50%;
-    width: 16px; height: 16px;
-    background: radial-gradient(circle at 35% 35%, #4a4f66, #1c2030);
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
-    z-index: 6;
-  }
-  .analog .center::after {
-    content: "";
-    position: absolute;
-    left: 50%; top: 50%;
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    background: #fff;
-    transform: translate(-50%, -50%);
-  }
-
-  /* 数字时钟 */
-  .digital {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
   .time {
-    font-variant-numeric: tabular-nums;
-    font-size: 84px;
-    font-weight: 700;
-    letter-spacing: 2px;
     display: flex;
-    align-items: baseline;
-    gap: 6px;
-    text-shadow: 0 4px 24px rgba(0, 0, 0, .14);
+    align-items: center;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.18;
+    margin: .045em 0 .2em -.025em;
   }
-  .time .sep { animation: blink 2s steps(2, start) infinite; color: var(--muted); }
-  @keyframes blink { 50% { opacity: .25; } }
-  .ampm {
-    font-size: 28px;
-    font-weight: 700;
-    color: var(--text);
-    margin-left: 6px;
-    min-width: 64px;
+  .time span { width: 1.12em; text-align: center; }
+  .time .sep {
+    color: var(--tick);
+    width: .36em;
+    font-size: .78em;
+    transform: translateY(-.04em);
   }
-  .ampm.hidden { visibility: hidden; }
+  #ss { color: var(--accent); }
+  .date, .zone { gap: .65em; color: var(--minor); }
   .date {
-    font-size: 18px;
-    color: var(--muted);
-    letter-spacing: 1px;
+    font-weight: 500;
+    font-size: clamp(16px, 1.58vw, 22px);
+    letter-spacing: .03em;
   }
   .zone {
-    font-size: 13px;
     color: var(--muted);
-    letter-spacing: .5px;
+    font-size: clamp(14px, 1.25vw, 17px);
+    margin-top: .65em;
+    overflow-wrap: anywhere;
   }
+  .date .icon, .zone .icon { width: 1.1rem; height: 1.1rem; color: var(--muted); }
+  #offset { white-space: nowrap; }
 
-  /* 控制条 */
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    align-items: center;
-    justify-content: center;
-  }
+  /* 控制栏 */
+  .controls { gap: 12px; }
   .seg {
     position: relative;
-    display: inline-flex;
-    background: var(--card);
-    border: 1px solid var(--ring);
-    border-radius: 999px;
     padding: 4px;
+    background: var(--track);
+    border-radius: 99px;
+    border: 1px solid var(--line);
   }
-  .seg button {
-    position: relative;
-    z-index: 1;
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    padding: 8px 18px;
-    border-radius: 999px;
-    font-size: 14px;
-    cursor: pointer;
-    transition: color .2s;
-    font-weight: 600;
-  }
-  .seg button.active { color: var(--seg-ink); }
-  /* 滑动高亮块：切换时平滑滑动到目标按钮 */
-  .seg .thumb {
+  .seg::before {
+    content: "";
     position: absolute;
-    top: 4px;
-    bottom: 4px;
-    left: 4px;
-    width: 0;
-    background: linear-gradient(120deg, var(--seg1), var(--seg2));
-    border-radius: 999px;
-    z-index: 0;
-    transition: left .3s ease, width .3s ease;
+    inset: 4px 50% 4px 4px;
+    border-radius: 99px;
+    background: var(--surface);
+    box-shadow: 0 1px 4px rgb(var(--shade) / .14);
+    transition: transform .24s ease;
   }
-  .btn {
-    border: 1px solid var(--ring);
-    background: var(--card);
-    color: var(--text);
-    padding: 9px 18px;
-    border-radius: 999px;
-    font-size: 14px;
+  [data-format="12"] .seg::before { transform: translateX(100%); }
+  button {
+    position: relative;
+    border: none;
+    padding: 0;
+    justify-content: center;
+    font: inherit;
+    color: var(--minor);
     cursor: pointer;
-    transition: .2s;
-    font-weight: 600;
+    border-radius: 99px;
+    transition: background-color .2s, color .2s;
+    -webkit-tap-highlight-color: transparent;
   }
-  .btn:hover { border-color: var(--text); color: var(--text); }
+  [hidden] { display: none !important; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .seg button {
+    background: transparent;
+    width: 96px;
+    height: 42px;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  button[aria-pressed="true"], button:hover { color: var(--accent-ink); }
+  .icon-btn {
+    order: 2;
+    width: 50px;
+    height: 50px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 5px rgb(var(--shade) / .05);
+  }
+  .icon-btn:hover { background: var(--halo); }
+  .controls::before { content: ""; order: 1; height: 24px; width: 1px; background: var(--line); margin: 0 6px; }
+  [data-theme="dark"] .moon, [data-theme="light"] .sun,
+  #fullBtn[aria-pressed="true"] .expand, #fullBtn[aria-pressed="false"] .shrink { display: none; }
+  #message {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--surface);
+    padding: 10px 20px;
+    font-size: 14px;
+    border-radius: 12px;
+    text-align: center;
+  }
+  #message:empty { display: none; }
+
+  @media (max-width: 1024px) and (orientation: portrait) {
+    body { padding: 24px 5vw; }
+    main { gap: clamp(22px, 5.3vh, 58px); }
+    h1 { font-size: 13px; gap: 9px; }
+    h1 .icon { width: 24px; height: 24px; }
+    .clock-wrap {
+      flex-direction: column;
+      --size: min(72vw, 37vh, 440px);
+      gap: clamp(24px, 5vh, 48px);
+    }
+    .digital { font-size: min(21vw, 12.5vh, 118px); justify-items: center; }
+    .local, .date, .zone { padding-left: 0; }
+    .local { font-size: 13px; }
+    .time { margin-left: 0; }
+    .date { font-size: clamp(15px, 4.4vw, 19px); }
+    .zone { font-size: clamp(13px, 3.5vw, 16px); text-align: center; }
+    .zone .icon, .date .icon { display: none; }
+  }
+  @media (orientation: portrait) and (max-height: 690px) {
+    body { padding-block: 14px; }
+    main, .clock-wrap { gap: 3.5vh; }
+  }
+  @media (max-height: 530px) {
+    h1 { display: none; }
+  }
+  @media (max-width: 420px) {
+    .controls { gap: 8px; }
+    .controls::before { margin: 0 2px; }
+    .seg button { width: min(22vw, 84px); font-size: 14px; }
+    .icon-btn { width: 46px; height: 46px; }
+  }
+  @media (orientation: landscape) and (max-width: 650px) {
+    .date, .zone { font-size: clamp(12px, 2.5vw, 15px); }
+    .date .icon, .zone .icon { display: none; }
+  }
+  @media (orientation: landscape) and (max-height: 530px) {
+    body { padding-block: 16px; }
+    main { gap: 4vh; }
+    .clock-wrap { --size: min(35vw, 64vh); }
+    .digital { font-size: min(10.7vw, 20vh); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { transition: none !important; }
+  }
 </style>
 </head>
 <body>
-  <div class="title">WEB CLOCK</div>
-
+<main>
+  <h1>
+    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M12 2a10 10 0 1 0 10 10M12 6v6l4 2M16.5 3l.1.05M20.8 7l.05.1"/>
+    </svg>
+    WEB CLOCK
+  </h1>
   <div class="clock-wrap">
-    <!-- 模拟时钟 -->
-    <div class="analog" id="analog">
-      <div class="center"></div>
+    <div class="analog" aria-hidden="true">
+      <svg class="dial" viewBox="-200 -200 400 400">
+        <g id="ticks"></g>
+        <g id="numLayer" text-anchor="middle" dominant-baseline="central"></g>
+      </svg>
       <div class="hand hour" id="hourHand"></div>
       <div class="hand minute" id="minHand"></div>
       <div class="hand second" id="secHand"></div>
+      <div class="center"></div>
     </div>
-
-    <!-- 数字时钟 -->
     <div class="digital">
-      <div class="time" id="time">
+      <div class="local">本地时间 <span id="ampm" hidden></span></div>
+      <time class="time" id="time" role="timer">
         <span id="hh">00</span><span class="sep">:</span><span id="mm">00</span><span class="sep">:</span><span id="ss">00</span>
-        <span class="ampm hidden" id="ampm">AM</span>
+      </time>
+      <div class="date">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <rect x="3" y="5" width="18" height="16" rx="3"/>
+          <path d="M7 3v4m10-4v4M3 10h18M8 15h2"/>
+        </svg>
+        <span id="date"></span>
       </div>
-      <div class="date" id="date">—</div>
-      <div class="zone" id="zone">—</div>
+      <div class="zone">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+          <path d="M3 12h18"/>
+        </svg>
+        <span id="zone"><span id="zoneName"></span><span id="offset"></span></span>
+      </div>
     </div>
   </div>
 
   <div class="controls">
-    <div class="seg" id="fmtSeg">
-      <span class="thumb"></span>
-      <button data-fmt="24" class="active">24 小时</button>
-      <button data-fmt="12">12 小时</button>
+    <div class="seg" role="group" aria-label="时间制式">
+      <button data-fmt="24" aria-pressed="true">24 小时</button>
+      <button data-fmt="12" aria-pressed="false">12 小时</button>
     </div>
-    <button class="btn" id="fullBtn">⛶ 全屏</button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换主题">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+        <path class="moon" d="M21 13a9.2 9.2 0 0 1-10-10A9.3 9.3 0 1 0 21 13Z"/>
+        <g class="sun">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+        </g>
+      </svg>
+    </button>
+    <button class="icon-btn" id="fullBtn" aria-pressed="false" aria-label="全屏" hidden>
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+        <path class="expand" d="M9 3H4a1 1 0 0 0-1 1v5m12-6h5a1 1 0 0 1 1 1v5M3 15v5a1 1 0 0 0 1 1h5m6 0h5a1 1 0 0 0 1-1v-5"/>
+        <path class="shrink" d="M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"/>
+      </svg>
+    </button>
   </div>
-
+  <div id="message" role="status"></div>
+</main>
 <script>
-(function () {
-  var fmt = 24; // 默认 24 小时制
-  var body = document.body;
-  var analog = document.getElementById('analog');
-  var hourHand = document.getElementById('hourHand');
-  var minHand = document.getElementById('minHand');
-  var secHand = document.getElementById('secHand');
-  var hhEl = document.getElementById('hh');
-  var mmEl = document.getElementById('mm');
-  var ssEl = document.getElementById('ss');
-  var ampmEl = document.getElementById('ampm');
-  var dateEl = document.getElementById('date');
-  var zoneEl = document.getElementById('zone');
+(() => {
+  const root = document.documentElement;
+  const byId = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const systemDark = matchMedia('(prefers-color-scheme: dark)');
+  const formatButtons = document.querySelectorAll('[data-fmt]');
+  const themeButton = byId('themeBtn');
+  const fullButton = byId('fullBtn');
+  const secondHand = byId('secHand');
 
-  // 生成分钟刻度（始终 60 格，与 12/24 模式无关）
-  (function buildTicks() {
-    for (var i = 0; i < 60; i++) {
-      var t = document.createElement('div');
-      t.className = 'tick' + (i % 5 === 0 ? ' major' : '');
-      t.style.transform = 'translate(-50%, 0) rotate(' + (i * 6) + 'deg) translateY(122px)';
-      analog.appendChild(t);
-    }
-  })();
-
-  // 时钟数字层：根据格式动态生成 1~12 或 1~24
-  var numLayer = document.createElement('div');
-  numLayer.id = 'numLayer';
-  analog.appendChild(numLayer);
-  function setDialNumbers(format) {
-    numLayer.innerHTML = '';
-    var count = format === 24 ? 24 : 12;
-    var r = format === 24 ? 108 : 100;
-    for (var n = 1; n <= count; n++) {
-      var angle = (n / count) * Math.PI * 2;
-      var x = Math.sin(angle) * r;
-      var y = -Math.cos(angle) * r;
-      var num = document.createElement('div');
-      num.className = 'num' + (format === 24 ? ' small' : '');
-      num.textContent = n;
-      num.style.left = (150 + x) + 'px';
-      num.style.top = (150 + y) + 'px';
-      numLayer.appendChild(num);
-    }
-  }
-
-  function pad(n) { return n < 10 ? '0' + n : '' + n; }
-
-  function tick() {
-    var now = new Date();
-    var h = now.getHours();
-    var m = now.getMinutes();
-    var s = now.getSeconds();
-
-    // 数字时钟
-    if (fmt === 12) {
-      var h12 = h % 12;
-      if (h12 === 0) h12 = 12;
-      hhEl.textContent = pad(h12);
-      ampmEl.textContent = h < 12 ? 'AM' : 'PM';
-      ampmEl.classList.remove('hidden');
-    } else {
-      hhEl.textContent = pad(h);
-      ampmEl.classList.add('hidden');
-    }
-    mmEl.textContent = pad(m);
-    ssEl.textContent = pad(s);
-
-    // 日期
-    var days = ['周日','周一','周二','周三','周四','周五','周六'];
-    dateEl.textContent = now.getFullYear() + ' 年 ' + (now.getMonth()+1) + ' 月 ' + now.getDate() + ' 日 · ' + days[now.getDay()];
-
-    // 时区
+  // 禁用本地存储时仍然允许在本次打开期间切换。
+  function preference(name, value) {
     try {
-      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      var off = -now.getTimezoneOffset() / 60;
-      zoneEl.textContent = '时区 ' + tz + ' (UTC' + (off >= 0 ? '+' + off : off) + ')';
-    } catch (e) { zoneEl.textContent = ''; }
-
-    // 模拟指针（使用毫秒平滑）。时针走位随表盘模式匹配：
-    // 12 制一圈 12 小时（每小时 30°），24 制一圈 24 小时（每小时 15°）。
-    var ms = now.getMilliseconds();
-    var secAngle = (s + ms / 1000) * 6;
-    var minAngle = (m + s / 60) * 6;
-    var hourAngle = fmt === 24 ? ((h % 24) + m / 60) * 15 : ((h % 12) + m / 60) * 30;
-    secHand.style.transform = 'rotate(' + secAngle + 'deg)';
-    minHand.style.transform = 'rotate(' + minAngle + 'deg)';
-    hourHand.style.transform = 'rotate(' + hourAngle + 'deg)';
+      const key = 'web-clock.' + name;
+      if (value === undefined) return localStorage.getItem(key);
+      localStorage.setItem(key, value);
+    } catch { /* 本地文件或隐私模式下可能无法访问存储 */ }
   }
 
-  setDialNumbers(fmt); // 初始化表盘数字（默认 24 小时制 1~24）
-  tick();
-  setInterval(tick, 50); // 50ms 让秒针更平滑
-
-  // 12/24 切换（滑块平滑滑动到目标按钮）
-  var fmtSeg = document.getElementById('fmtSeg');
-  var thumb = fmtSeg.querySelector('.thumb');
-  function moveThumb(btn) {
-    thumb.style.left = btn.offsetLeft + 'px';
-    thumb.style.width = btn.offsetWidth + 'px';
+  let theme = preference('theme');
+  function applyTheme() {
+    const dark = theme === 'dark' || (theme !== 'light' && systemDark.matches);
+    root.dataset.theme = dark ? 'dark' : 'light';
+    themeButton.title = dark ? '切换到浅色模式' : '切换到深色模式';
+    themeButton.setAttribute('aria-label', themeButton.title);
   }
-  moveThumb(fmtSeg.querySelector('button.active')); // 初始化滑块位置
-  window.addEventListener('resize', function () {
-    moveThumb(fmtSeg.querySelector('button.active'));
+  themeButton.addEventListener('click', () => {
+    theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    preference('theme', theme);
+    applyTheme();
   });
-  window.addEventListener('load', function () {
-    moveThumb(fmtSeg.querySelector('button.active'));
-  });
-  fmtSeg.addEventListener('click', function (e) {
-    var btn = e.target.closest('button');
-    if (!btn) return;
-    fmt = parseInt(btn.dataset.fmt, 10);
-    var btns = this.querySelectorAll('button');
-    btns.forEach(function (b) { b.classList.toggle('active', b === btn); });
-    moveThumb(btn);
-    setDialNumbers(fmt);
-    tick();
-  });
+  systemDark.addEventListener('change', applyTheme);
+  applyTheme();
 
-  // 全屏
-  document.getElementById('fullBtn').addEventListener('click', function () {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
-    } else {
-      document.exitFullscreen && document.exitFullscreen();
+  const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (let i = 0; i < 60; i++) {
+    const tick = svg('line');
+    const major = i % 5 === 0;
+    if (major) tick.classList.add('major');
+    tick.setAttribute('y1', -178);
+    tick.setAttribute('y2', major ? -164 : -172);
+    tick.setAttribute('transform', 'rotate(' + i * 6 + ')');
+    byId('ticks').append(tick);
+  }
+
+  let format = preference('format') === '12' ? 12 : 24;
+  function drawDial() {
+    root.dataset.format = format;
+    for (const button of formatButtons) {
+      button.setAttribute('aria-pressed', Number(button.dataset.fmt) === format);
     }
-  });
+    byId('ampm').hidden = format === 24;
+    const radius = format === 24 ? 141 : 137;
+    const numbers = document.createDocumentFragment();
+    for (let n = 1; n <= format; n++) {
+      const angle = n / format * 2 * Math.PI;
+      const label = svg('text');
+      label.setAttribute('x', Math.sin(angle) * radius);
+      label.setAttribute('y', -Math.cos(angle) * radius);
+      if (n % (format / 4) === 0) label.classList.add('cardinal');
+      if (n === format) label.classList.add('top');
+      label.textContent = n;
+      numbers.append(label);
+    }
+    byId('numLayer').replaceChildren(numbers);
+  }
+
+  function write(id, text) {
+    const element = byId(id);
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  let lastZoneMinute;
+  let lastOffset;
+  function updateCalendar(now) {
+    const weekday = '日一二三四五六'[now.getDay()];
+    write('date', `${now.getFullYear()} 年 ${now.getMonth()+1} 月 ${now.getDate()} 日　星期${weekday}`);
+    const minute = Math.floor(now.getTime() / 60000);
+    const offset = -now.getTimezoneOffset();
+    if (minute === lastZoneMinute && offset === lastOffset) return;
+    lastZoneMinute = minute;
+    lastOffset = offset;
+    let zone = '';
+    try {
+      zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch { /* 不支持时区名称时只显示 UTC 偏移 */ }
+    const abs = Math.abs(offset);
+    const signed = (offset < 0 ? '-' : '+') + pad(Math.floor(abs / 60)) + ':' + pad(abs % 60);
+    write('zoneName', zone);
+    write('offset', (zone ? ' · ' : '') + 'UTC' + signed);
+  }
+
+  let sweep;
+  function updateHands(hours, minutes, seconds, ms) {
+    const elapsed = seconds * 1000 + ms;
+    const minute = minutes + elapsed / 60000;
+    const hour = hours % format + minute / 60;
+    byId('hourHand').style.transform = `rotate(${hour * 360 / format}deg)`;
+    byId('minHand').style.transform = `rotate(${minute * 6}deg)`;
+    if (reducedMotion.matches || !secondHand.animate) {
+      secondHand.style.transform = `rotate(${seconds * 6}deg)`;
+      return;
+    }
+    // 平滑旋转由浏览器处理。系统时钟跳变时重新对齐动画进度。
+    if (!sweep) {
+      sweep = secondHand.animate(
+        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
+        { duration: 60000, iterations: Infinity }
+      );
+      sweep.currentTime = elapsed;
+    } else if (Math.abs(sweep.currentTime % 60000 - elapsed) > 80) {
+      sweep.currentTime = elapsed;
+    }
+  }
+
+  let timer;
+  function tick() {
+    const now = new Date();
+    const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+    const hh = pad(format === 24 ? h : h % 12 || 12);
+    const period = format === 12 ? (h < 12 ? 'AM' : 'PM') : '';
+    write('hh', hh);
+    write('mm', pad(m));
+    write('ss', pad(s));
+    write('ampm', period);
+    const time = byId('time');
+    time.dateTime = `${pad(h)}:${pad(m)}:${pad(s)}`;
+    time.setAttribute('aria-label', `${hh}:${pad(m)}:${pad(s)} ${period}`.trim());
+    updateCalendar(now);
+    updateHands(h, m, s, now.getMilliseconds());
+
+    // 对齐下一整秒，不累加上一次定时器的延迟。
+    const nextSecond = now.getTime() + 1000 - now.getMilliseconds();
+    timer = setTimeout(tick, Math.max(0, Math.min(1000, nextSecond - Date.now())));
+  }
+
+  function sync() {
+    clearTimeout(timer);
+    if (sweep) {
+      sweep.cancel();
+      sweep = null;
+    }
+    if (document.hidden) return;
+    lastZoneMinute = undefined;
+    tick();
+  }
+  for (const button of formatButtons) {
+    button.addEventListener('click', () => {
+      const selected = Number(button.dataset.fmt);
+      if (format === selected) return;
+      format = selected;
+      preference('format', format);
+      drawDial();
+      sync();
+    });
+  }
+  document.addEventListener('visibilitychange', sync);
+  reducedMotion.addEventListener('change', sync);
+  drawDial();
+  sync();
+
+  function syncFullscreen() {
+    const active = Boolean(document.fullscreenElement);
+    fullButton.setAttribute('aria-pressed', active);
+    fullButton.title = active ? '退出全屏' : '进入全屏';
+    fullButton.setAttribute('aria-label', fullButton.title);
+  }
+  if (document.fullscreenEnabled && root.requestFullscreen && document.exitFullscreen) {
+    fullButton.hidden = false;
+    syncFullscreen();
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    let messageTimer;
+    fullButton.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await root.requestFullscreen();
+      } catch {
+        write('message', '浏览器未允许切换全屏');
+        clearTimeout(messageTimer);
+        messageTimer = setTimeout(() => write('message', ''), 3000);
+      }
+    });
+  }
 })();
 </script>
 </body>
